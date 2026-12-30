@@ -1,0 +1,62 @@
+name: Mirror to ovh-home
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+concurrency:
+  group: mirror-ovh-home
+  cancel-in-progress: false
+
+jobs:
+  mirror:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout Inkpaw
+        uses: actions/checkout@v4
+
+      - name: Build site
+        run: python3 site/build.py
+
+      - name: Configure SSH
+        env:
+          DEPLOY_KEY: ${{ secrets.MIRROR_DEPLOY_KEY }}
+        run: |
+          install -m 700 -d ~/.ssh
+          printf '%s\n' "$DEPLOY_KEY" > ~/.ssh/mirror_key
+          chmod 600 ~/.ssh/mirror_key
+          ssh-keyscan -H github.com >> ~/.ssh/known_hosts 2>/dev/null
+
+      - name: Mirror into ovh-home/inkpaw
+        env:
+          GIT_SSH_COMMAND: ssh -i ~/.ssh/mirror_key -o IdentitiesOnly=yes
+          SOURCE_SHA: ${{ github.sha }}
+        run: |
+          git clone --depth=1 --branch=main git@github.com:Tataneeeeeeeeeee/ovh-home.git target
+          mkdir -p target/inkpaw
+          rsync -a --delete \
+            --exclude='build.py' \
+            --exclude='content' \
+            --exclude='README.md' \
+            site/ target/inkpaw/
+
+          cd target
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+
+          if [ -z "$(git status --porcelain)" ]; then
+            echo "No changes to mirror."
+            exit 0
+          fi
+
+          git add -A inkpaw
+          git commit -m "mirror(inkpaw): sync ${SOURCE_SHA::7}"
+
+          for attempt in 1 2 3; do
+            if git push origin main; then
+              exit 0
+            fi
+            git pull --rebase origin main
+          done
+          exit 1
