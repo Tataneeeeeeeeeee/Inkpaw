@@ -28,18 +28,18 @@ jobs:
           chmod 600 ~/.ssh/mirror_key
           ssh-keyscan -H github.com >> ~/.ssh/known_hosts 2>/dev/null
 
-      - name: Mirror into ovh-home/inkpaw
+      - name: Mirror into ovh-home/Inkpaw
         env:
           GIT_SSH_COMMAND: ssh -i ~/.ssh/mirror_key -o IdentitiesOnly=yes
           SOURCE_SHA: ${{ github.sha }}
         run: |
           git clone --depth=1 --branch=main git@github.com:Tataneeeeeeeeeee/ovh-home.git target
-          mkdir -p target/inkpaw
+          mkdir -p target/Inkpaw
           rsync -a --delete \
             --exclude='build.py' \
             --exclude='content' \
             --exclude='README.md' \
-            site/ target/inkpaw/
+            site/ target/Inkpaw/
 
           cd target
           git config user.name "github-actions[bot]"
@@ -50,7 +50,7 @@ jobs:
             exit 0
           fi
 
-          git add -A inkpaw
+          git add -A Inkpaw
           git commit -m "mirror(inkpaw): sync ${SOURCE_SHA::7}"
 
           for attempt in 1 2 3; do
